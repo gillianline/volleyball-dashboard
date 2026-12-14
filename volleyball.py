@@ -1282,35 +1282,39 @@ if check_password():
             {"label": "P2:P1 Ratio", "keys": ["p2 concentric impulse:p1", "p2:p1"], "invert": True}
         ]
 
-        def compute_excel_readiness_score(curr_row, prev_row):
+        def compute_excel_readiness_score(curr_row, season_df):
             sub_scores = []
             cols = list(curr_row.keys()) if hasattr(curr_row, 'keys') else list(curr_row.index)
             
             for rm in wellness_metrics_ref:
-                # Fuzzy match the column name exactly like the Team Summary page
+                # Fuzzy match the column name
                 c_name = next((c for c in cols if any(k in c.lower() for k in rm["keys"])), None)
                 
-                if c_name and c_name in curr_row and c_name in prev_row:
+                if c_name and c_name in curr_row and not season_df.empty and c_name in season_df.columns:
                     try:
-                        # Extract the values identically to the Team Summary
                         t_val = abs(float(pd.to_numeric(str(curr_row.get(c_name, 0.0)).replace(r"[^0-9.-]", ""), errors="coerce")))
-                        s_val = abs(float(pd.to_numeric(str(prev_row.get(c_name, 0.0)).replace(r"[^0-9.-]", ""), errors="coerce")))
                         
-                        if s_val > 0 and t_val > 0:
+                        # Extract all valid positive values from the athlete's season
+                        season_series = pd.to_numeric(
+                            season_df[c_name].astype(str).str.replace(r"[^0-9.-]", "", regex=True),
+                            errors="coerce"
+                        ).abs()
+                        season_series = season_series[season_series > 0].dropna()
+                        
+                        if not season_series.empty and t_val > 0:
+                            # Best = min for inverted metrics (TTO, P2:P1 Ratio), max for all others
+                            best_val = season_series.min() if rm["invert"] else season_series.max()
+                            
                             if rm["invert"]:
-                                pct_diff = ((t_val - s_val) / s_val) * 100.0
+                                pct_diff = ((t_val - best_val) / best_val) * 100.0
                                 score = 100.0 - pct_diff
                             else:
-                                pct_diff = ((t_val - s_val) / s_val) * 100.0
+                                pct_diff = ((t_val - best_val) / best_val) * 100.0
                                 score = 100.0 + pct_diff
                             score = min(100.0, score)
                             sub_scores.append(max(0.0, score))
                     except Exception:
                         continue 
-            
-            if sub_scores:
-                return sum(sub_scores) / len(sub_scores)
-            return 100.0
             
             if sub_scores:
                 return sum(sub_scores) / len(sub_scores)
@@ -2157,8 +2161,13 @@ if check_password():
                             },
                         ]
 
+                        # Filter to the athlete's tests in the selected season for the best baseline
+                        ath_season_df = ath_cmj_all[ath_cmj_all["Season"] == selected_season]
+                        if ath_season_df.empty:
+                            ath_season_df = ath_cmj_all
+
                         raw_readiness_avg = compute_excel_readiness_score(
-                            cur_test_row, prev_test_row
+                            cur_test_row, ath_season_df
                         )
                         display_score = int(round(raw_readiness_avg))
 
@@ -2567,14 +2576,12 @@ if check_password():
                         target_row = ath_date_match.iloc[-1]
                         cols = ath_sub_cmj.columns
 
-                        all_indices = list(ath_sub_cmj.index)
-                        if target_row.name in all_indices:
-                            cur_pos = all_indices.index(target_row.name)
-                            prev_row = ath_sub_cmj.iloc[max(0, cur_pos - 1)]
-                        else:
-                            prev_row = target_row
+                        # Use the athlete's current active season tests for the best baseline
+                        ath_season_df = ath_sub_cmj[ath_sub_cmj["Season"] == selected_season]
+                        if ath_season_df.empty:
+                            ath_season_df = ath_sub_cmj
 
-                        # Calculate metric percentages dynamically
+                        # Calculate metric percentages dynamically vs. Season Best
                         indiv_scores = {}
                         sub_scores = []
                         for rm in wellness_metrics_ref:
@@ -2582,12 +2589,19 @@ if check_password():
                             c_name = next((c for c in cols if any(k in c.lower() for k in rm["keys"])), None)
                             lbl = rm["label"]
                             
-                            if c_name and c_name in target_row and c_name in prev_row:
+                            if c_name and c_name in target_row and c_name in ath_season_df.columns:
                                 try:
                                     t_val = abs(float(pd.to_numeric(str(target_row.get(c_name, 0.0)).replace(r"[^0-9.-]", ""), errors="coerce")))
-                                    s_val = abs(float(pd.to_numeric(str(prev_row.get(c_name, 0.0)).replace(r"[^0-9.-]", ""), errors="coerce")))
-                                    if s_val > 0 and t_val > 0:
-                                        pct_diff = ((t_val - s_val) / s_val) * 100.0
+                                    
+                                    season_series = pd.to_numeric(
+                                        ath_season_df[c_name].astype(str).str.replace(r"[^0-9.-]", "", regex=True),
+                                        errors="coerce"
+                                    ).abs()
+                                    season_series = season_series[season_series > 0].dropna()
+                                    
+                                    if not season_series.empty and t_val > 0:
+                                        best_val = season_series.min() if rm["invert"] else season_series.max()
+                                        pct_diff = ((t_val - best_val) / best_val) * 100.0
                                         score = (100.0 - pct_diff) if rm["invert"] else (100.0 + pct_diff)
                                         score = max(0.0, min(100.0, score))
                                         indiv_scores[lbl] = score
