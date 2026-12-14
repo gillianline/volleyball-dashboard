@@ -2621,9 +2621,11 @@ if check_password():
                             
                         def get_pct_color(val):
                             if val is None: return "#1D1D1F"
-                            if val >= 90: return "#15803D"
-                            if val >= 80: return "#D97706"
-                            return "#B91C1C"
+                            if val >= 95: return "#15803D"  # Dark Green
+                            if val >= 90: return "#65A30D"  # Light Green
+                            if val >= 80: return "#D97706"  # Amber / Yellow
+                            if val >= 70: return "#EA580C"  # Orange
+                            return "#B91C1C"                # Red
 
                         row_dict = {
                             "Athlete": ath_name,
@@ -2671,9 +2673,26 @@ if check_password():
                         
                         for _, row in cmj_team_df.iterrows():
                             r_val = row["Readiness %"]
-                            status_text = "Optimal Readiness" if r_val >= 90 else ("Moderate Fatigue" if r_val >= 80 else "High Fatigue Risk")
-                            badge_bg = "#DCFCE7" if r_val >= 90 else ("#FEF3C7" if r_val >= 80 else "#FEE2E2")
-                            badge_fg = "#15803D" if r_val >= 90 else ("#B45309" if r_val >= 80 else "#B91C1C")
+                            if r_val >= 95:
+                                status_text = "Peak Readiness"
+                                badge_bg = "#DCFCE7"
+                                badge_fg = "#15803D"  # Dark Green
+                            elif r_val >= 90:
+                                status_text = "Optimal Readiness"
+                                badge_bg = "#ECFCCB"
+                                badge_fg = "#65A30D"  # Light Green
+                            elif r_val >= 80:
+                                status_text = "Moderate Fatigue"
+                                badge_bg = "#FEF3C7"
+                                badge_fg = "#D97706"  # Amber / Yellow
+                            elif r_val >= 70:
+                                status_text = "Elevated Fatigue"
+                                badge_bg = "#FFEDD5"
+                                badge_fg = "#EA580C"  # Orange
+                            else:
+                                status_text = "High Fatigue Risk"
+                                badge_bg = "#FEE2E2"
+                                badge_fg = "#B91C1C"  # Red
 
                             cells_html = ""
                             for rm in active_metrics:
