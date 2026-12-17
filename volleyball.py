@@ -527,8 +527,25 @@ def load_all_data():
         thresh_df.columns = thresh_df.columns.str.strip()
     except:
         thresh_df = None
+
+    # Roster Sheet (Status Flag for Archiving)
+    archived_set = set()
+    try:
+        roster_url = st.secrets.get("ROSTER_SHEET_URL", None)
+        if roster_url:
+            roster_df = pd.read_csv(roster_url)
+            roster_df.columns = roster_df.columns.str.strip()
+            roster_df = clean_name_col(roster_df)
+            if 'Status' in roster_df.columns and 'Name' in roster_df.columns:
+                status_series = roster_df['Status'].astype(str).str.strip().str.lower()
+                archived_statuses = {'graduated', 'transferred', 'transfer', 'archived', 'inactive'}
+                archived_set = set(
+                    roster_df.loc[status_series.isin(archived_statuses), 'Name'].dropna().unique()
+                )
+    except Exception:
+        archived_set = set()
         
-    return df.dropna(subset=['Date']), match_df.dropna(subset=['Date']), cmj_df, phase_df, thresh_df, ash_df, er_df, calf_df, hip_df, shoulder_df
+    return df.dropna(subset=['Date']), match_df.dropna(subset=['Date']), cmj_df, phase_df, thresh_df, ash_df, er_df, calf_df, hip_df, shoulder_df, archived_set
 
 
 # --- 4. EWMA ACWR COMPUTATION ENGINE ---
@@ -1209,7 +1226,7 @@ if check_password():
     LOCKED_CONFIG = {'staticPlot': False, 'displayModeBar': False}
 
     try:
-        raw_df, raw_match_df, raw_cmj_df, raw_phase_df, thresh_df, raw_ash_df, raw_er_df, raw_calf_df, raw_hip_df, raw_shoulder_df = load_all_data()
+        raw_df, raw_match_df, raw_cmj_df, raw_phase_df, thresh_df, raw_ash_df, raw_er_df, raw_calf_df, raw_hip_df, raw_shoulder_df, ARCHIVED_ATHLETES = load_all_data()
 
         # --- GLOBAL SIDEBAR ---
         st.sidebar.markdown("### Active Season")
@@ -1243,6 +1260,14 @@ if check_password():
             key="main_workflow_nav"
         )
 
+        st.sidebar.markdown("---")
+        st.sidebar.markdown("### Roster Status")
+        show_archived = st.sidebar.toggle(
+            "Show Archived Athletes",
+            value=False,
+            key="show_archived_athletes_toggle",
+        )
+
         df_master = raw_df[raw_df['Season'] == selected_season].copy()
         match_master = raw_match_df[raw_match_df['Season'] == selected_season].copy()
         cmj_master = raw_cmj_df[raw_cmj_df['Season'] == selected_season].copy()
@@ -1253,6 +1278,17 @@ if check_password():
         shoulder_master = raw_shoulder_df[raw_shoulder_df['Season'] == selected_season].copy()
         phase_master = raw_phase_df[raw_phase_df['Season'] == selected_season].copy()
 
+        if not show_archived and ARCHIVED_ATHLETES:
+            df_master = df_master[~df_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+            match_master = match_master[~match_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+            cmj_master = cmj_master[~cmj_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+            ash_master = ash_master[~ash_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+            er_master = er_master[~er_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+            calf_master = calf_master[~calf_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+            hip_master = hip_master[~hip_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+            shoulder_master = shoulder_master[~shoulder_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+            phase_master = phase_master[~phase_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
+
         session_list = df_master.sort_values('Date', ascending=False)['Session_Name'].dropna().unique().tolist() if not df_master.empty else []
 
         full_df_unfiltered = raw_df.copy()
@@ -1262,7 +1298,7 @@ if check_password():
         cmj_col = 'Jump Height (Imp-Mom) [in]' if 'Jump Height (Imp-Mom) [in]' in raw_cmj_df.columns else 'Jump Height (Imp-Mom) [cm]'
         rsi_col = 'RSI-modified [m/s]'
 
-        master_athlete_list = sorted(list(
+        all_athletes_ever = sorted(list(
             set(raw_df['Name'].dropna().unique()) | 
             set(raw_cmj_df['Name'].dropna().unique()) | 
             set(raw_ash_df['Name'].dropna().unique()) | 
@@ -1271,6 +1307,12 @@ if check_password():
             set(raw_hip_df['Name'].dropna().unique()) | 
             set(raw_shoulder_df['Name'].dropna().unique())
         ))
+
+        master_athlete_list = (
+            all_athletes_ever
+            if show_archived
+            else [a for a in all_athletes_ever if a not in ARCHIVED_ATHLETES]
+        )
 
         st.markdown('<div class="main-logo-container" style="text-align: center; margin-top: 10px; margin-bottom: 15px;"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Tennessee_Lady_Volunteers_logo.svg/1280px-Tennessee_Lady_Volunteers_logo.svg.png" width="120"><div style="color: #FF8200; font-size: 2rem; font-weight: 900; margin-top: 10px;">LADY VOLS VOLLEYBALL PERFORMANCE</div></div>', unsafe_allow_html=True)
 
