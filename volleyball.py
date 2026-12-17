@@ -1287,6 +1287,13 @@ if check_password():
             workflow_hubs, 
             key="main_workflow_nav"
         )
+        st.sidebar.markdown("---")
+        st.sidebar.markdown("### Roster Status")
+        show_archived = st.sidebar.toggle(
+            "Show Archived Athletes",
+            value=False,
+            key="show_archived_athletes_toggle",
+        )
 
         # Keep full_df_unfiltered and raw_* untouched so 2025 baselines & rolling math stay intact
         df_master = raw_df[(raw_df['Year'] == selected_year) & (raw_df['Season'] == selected_season)].copy()
