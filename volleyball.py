@@ -548,18 +548,28 @@ def load_all_data():
     archived_set = set()
     try:
         roster_url = st.secrets.get("ROSTER_SHEET_URL", None)
-        if roster_url:
+        if not roster_url:
+            st.sidebar.error("ROSTER_SHEET_URL is missing from st.secrets!")
+        else:
             roster_df = pd.read_csv(roster_url)
             roster_df.columns = roster_df.columns.str.strip()
             roster_df = clean_name_col(roster_df)
+            
+            # Temporary debug output in sidebar
+            st.sidebar.write("Roster columns:", list(roster_df.columns))
+            if 'Status' in roster_df.columns:
+                st.sidebar.write("Unique Status values:", roster_df['Status'].dropna().unique().tolist())
+            else:
+                st.sidebar.error("No 'Status' column found in Roster tab!")
+
             if 'Status' in roster_df.columns and 'Name' in roster_df.columns:
                 status_series = roster_df['Status'].astype(str).str.strip().str.lower()
                 archived_statuses = {'graduated', 'transferred', 'transfer', 'archived', 'inactive'}
                 archived_set = set(
                     roster_df.loc[status_series.isin(archived_statuses), 'Name'].dropna().unique()
                 )
-    except Exception:
-        archived_set = set()
+    except Exception as e:
+        st.sidebar.error(f"Roster Sheet Load Error: {e}")
         
     return df.dropna(subset=['Date']), match_df.dropna(subset=['Date']), cmj_df, phase_df, thresh_df, ash_df, er_df, calf_df, hip_df, shoulder_df, archived_set
 
