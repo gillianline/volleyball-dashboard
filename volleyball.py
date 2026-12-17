@@ -1294,6 +1294,10 @@ if check_password():
             value=False,
             key="show_archived_athletes_toggle",
         )
+        st.sidebar.caption(f"Archived detected: {len(ARCHIVED_ATHLETES)}")
+        if ARCHIVED_ATHLETES:
+            with st.sidebar.expander("Archived names"):
+                st.write(sorted(ARCHIVED_ATHLETES))
 
         # Keep full_df_unfiltered and raw_* untouched so 2025 baselines & rolling math stay intact
         df_master = raw_df[(raw_df['Year'] == selected_year) & (raw_df['Season'] == selected_season)].copy()
