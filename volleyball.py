@@ -1304,6 +1304,7 @@ if check_password():
             value=False,
             key="show_archived_athletes_toggle",
         )
+        hide_archived = (selected_year >= 2027) and (not show_archived) and bool(ARCHIVED_ATHLETES)
         st.sidebar.caption(f"Archived detected: {len(ARCHIVED_ATHLETES)}")
         if ARCHIVED_ATHLETES:
             with st.sidebar.expander("Archived names"):
@@ -1320,7 +1321,7 @@ if check_password():
         shoulder_master = raw_shoulder_df[(raw_shoulder_df['Year'] == selected_year) & (raw_shoulder_df['Season'] == selected_season)].copy()
         phase_master = raw_phase_df[(raw_phase_df['Year'] == selected_year) & (raw_phase_df['Season'] == selected_season)].copy()
 
-        if not show_archived and ARCHIVED_ATHLETES:
+        if hide_archived:
             df_master = df_master[~df_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
             match_master = match_master[~match_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
             cmj_master = cmj_master[~cmj_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
@@ -1351,9 +1352,9 @@ if check_password():
         ))
 
         master_athlete_list = (
-            all_athletes_ever
-            if show_archived
-            else [a for a in all_athletes_ever if a not in ARCHIVED_ATHLETES]
+            [a for a in all_athletes_ever if a not in ARCHIVED_ATHLETES]
+            if hide_archived
+            else all_athletes_ever
         )
 
         st.markdown('<div class="main-logo-container" style="text-align: center; margin-top: 10px; margin-bottom: 15px;"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Tennessee_Lady_Volunteers_logo.svg/1280px-Tennessee_Lady_Volunteers_logo.svg.png" width="120"><div style="color: #FF8200; font-size: 2rem; font-weight: 900; margin-top: 10px;">LADY VOLS VOLLEYBALL PERFORMANCE</div></div>', unsafe_allow_html=True)
