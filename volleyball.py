@@ -548,28 +548,18 @@ def load_all_data():
     archived_set = set()
     try:
         roster_url = st.secrets.get("ROSTER_SHEET_URL", None)
-        if not roster_url:
-            st.sidebar.error("ROSTER_SHEET_URL is missing from st.secrets!")
-        else:
+        if roster_url:
             roster_df = pd.read_csv(roster_url)
             roster_df.columns = roster_df.columns.str.strip()
             roster_df = clean_name_col(roster_df)
-            
-            # Temporary debug output in sidebar
-            st.sidebar.write("Roster columns:", list(roster_df.columns))
-            if 'Status' in roster_df.columns:
-                st.sidebar.write("Unique Status values:", roster_df['Status'].dropna().unique().tolist())
-            else:
-                st.sidebar.error("No 'Status' column found in Roster tab!")
-
             if 'Status' in roster_df.columns and 'Name' in roster_df.columns:
                 status_series = roster_df['Status'].astype(str).str.strip().str.lower()
                 archived_statuses = {'graduated', 'transferred', 'transfer', 'archived', 'inactive'}
                 archived_set = set(
                     roster_df.loc[status_series.isin(archived_statuses), 'Name'].dropna().unique()
                 )
-    except Exception as e:
-        st.sidebar.error(f"Roster Sheet Load Error: {e}")
+    except Exception:
+        archived_set = set()
         
     return df.dropna(subset=['Date']), match_df.dropna(subset=['Date']), cmj_df, phase_df, thresh_df, ash_df, er_df, calf_df, hip_df, shoulder_df, archived_set
 
@@ -1305,10 +1295,6 @@ if check_password():
             key="show_archived_athletes_toggle",
         )
         hide_archived = (selected_year >= 2027) and (not show_archived) and bool(ARCHIVED_ATHLETES)
-        st.sidebar.caption(f"Archived detected: {len(ARCHIVED_ATHLETES)}")
-        if ARCHIVED_ATHLETES:
-            with st.sidebar.expander("Archived names"):
-                st.write(sorted(ARCHIVED_ATHLETES))
 
         # Keep full_df_unfiltered and raw_* untouched so 2025 baselines & rolling math stay intact
         df_master = raw_df[(raw_df['Year'] == selected_year) & (raw_df['Season'] == selected_season)].copy()
