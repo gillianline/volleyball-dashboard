@@ -361,11 +361,11 @@ def load_all_data():
         m = date_val.month
         d = date_val.day
     
-        # Isolate historical data (2025 baselines stay 'Historical 2025', 2026 becomes 'Historical 2026')
-        if y < 2027:
+        # Keep 2025 and earlier isolated for baselines
+        if y < 2026:
             return f"Historical {y}"
         
-        # 2027 Active Season Boundaries
+        # Active Season Boundaries (applies to 2026, 2027, etc.)
         if (m == 8 and d >= 24) or (m > 8 and m <= 12):
             return 'In-Season'
         elif (m == 7 and d >= 28) or (m == 8 and d < 24):
@@ -397,6 +397,7 @@ def load_all_data():
     df['Session_Type'] = df['Activity'].apply(lambda x: 'Game' if any(w in str(x).lower() for w in ['game', 'match', 'v.']) else 'Practice')
     df['Season'] = df['Date'].apply(assign_season)
 
+
     # GPS Matches Data
     match_df = pd.read_csv(st.secrets["MATCHES_SHEET_URL"])
     match_df = clean_name_col(heavy_sanitize(match_df))
@@ -409,6 +410,10 @@ def load_all_data():
     match_df['PhotoURL'] = match_df.groupby('Name')['PhotoURL'].ffill().bfill().fillna("https://www.w3schools.com/howto/img_avatar.png")
     match_df['Session_Type'] = match_df['Activity'].apply(lambda x: 'Game' if any(w in str(x).lower() for w in ['game', 'match', 'v.']) else 'Practice')
     match_df['Season'] = match_df['Date'].apply(assign_season)
+
+    # GPS Practice & Matches
+    df['Year'] = df['Date'].dt.year.fillna(2026).astype(int)
+    match_df['Year'] = match_df['Date'].dt.year.fillna(2026).astype(int)
 
     # CMJ Testing Data
     cmj_df = pd.read_csv(st.secrets["CMJ_SHEET_URL"])
@@ -513,6 +518,14 @@ def load_all_data():
     except:
         shoulder_df = pd.DataFrame(columns=['Name', 'Test Date', 'Season'])
 
+    # Testing sheets
+    cmj_df['Year'] = cmj_df['Test Date'].dt.year.fillna(2026).astype(int)
+    ash_df['Year'] = ash_df['Test Date'].dt.year.fillna(2026).astype(int)
+    er_df['Year'] = er_df['Test Date'].dt.year.fillna(2026).astype(int)
+    calf_df['Year'] = calf_df['Test Date'].dt.year.fillna(2026).astype(int)
+    hip_df['Year'] = hip_df['Test Date'].dt.year.fillna(2026).astype(int)
+    shoulder_df['Year'] = shoulder_df['Test Date'].dt.year.fillna(2026).astype(int)
+
     # Phases Data
     phase_df = pd.read_csv(st.secrets["PHASES_SHEET_URL"])
     phase_df = clean_name_col(heavy_sanitize(phase_df))
@@ -527,6 +540,9 @@ def load_all_data():
         thresh_df.columns = thresh_df.columns.str.strip()
     except:
         thresh_df = None
+
+    # Phases
+    phase_df['Year'] = phase_df['Date'].dt.year.fillna(2026).astype(int)
 
     # Roster Sheet (Status Flag for Archiving)
     archived_set = set()
@@ -1229,8 +1245,20 @@ if check_password():
         raw_df, raw_match_df, raw_cmj_df, raw_phase_df, thresh_df, raw_ash_df, raw_er_df, raw_calf_df, raw_hip_df, raw_shoulder_df, ARCHIVED_ATHLETES = load_all_data()
 
         # --- GLOBAL SIDEBAR ---
+        st.sidebar.markdown("### Active Year")
+        view_years = [2027, 2026]
+        if "global_year_toggle" not in st.session_state:
+            st.session_state.global_year_toggle = 2026  # Switch default to 2027 once 2027 starts
+
+        selected_year = st.sidebar.radio(
+            "Select Year",
+            view_years,
+            horizontal=True,
+            key="global_year_toggle",
+        )
+
         st.sidebar.markdown("### Active Season")
-        view_seasons = ["In-Season", "Pre-Season", "Spring", "Summer", "Historical 2026"]
+        view_seasons = ["In-Season", "Pre-Season", "Spring", "Summer"]
         if "global_season_toggle" not in st.session_state:
             st.session_state.global_season_toggle = "In-Season"
     
@@ -1239,7 +1267,7 @@ if check_password():
             view_seasons, 
             key="global_season_toggle"
         )
-            
+
         st.sidebar.markdown("---")
         st.sidebar.markdown("### Performance Hubs")
         
@@ -1260,23 +1288,16 @@ if check_password():
             key="main_workflow_nav"
         )
 
-        st.sidebar.markdown("---")
-        st.sidebar.markdown("### Roster Status")
-        show_archived = st.sidebar.toggle(
-            "Show Archived Athletes",
-            value=False,
-            key="show_archived_athletes_toggle",
-        )
-
-        df_master = raw_df[raw_df['Season'] == selected_season].copy()
-        match_master = raw_match_df[raw_match_df['Season'] == selected_season].copy()
-        cmj_master = raw_cmj_df[raw_cmj_df['Season'] == selected_season].copy()
-        ash_master = raw_ash_df[raw_ash_df['Season'] == selected_season].copy()
-        er_master = raw_er_df[raw_er_df['Season'] == selected_season].copy()
-        calf_master = raw_calf_df[raw_calf_df['Season'] == selected_season].copy()
-        hip_master = raw_hip_df[raw_hip_df['Season'] == selected_season].copy()
-        shoulder_master = raw_shoulder_df[raw_shoulder_df['Season'] == selected_season].copy()
-        phase_master = raw_phase_df[raw_phase_df['Season'] == selected_season].copy()
+        # Keep full_df_unfiltered and raw_* untouched so 2025 baselines & rolling math stay intact
+        df_master = raw_df[(raw_df['Year'] == selected_year) & (raw_df['Season'] == selected_season)].copy()
+        match_master = raw_match_df[(raw_match_df['Year'] == selected_year) & (raw_match_df['Season'] == selected_season)].copy()
+        cmj_master = raw_cmj_df[(raw_cmj_df['Year'] == selected_year) & (raw_cmj_df['Season'] == selected_season)].copy()
+        ash_master = raw_ash_df[(raw_ash_df['Year'] == selected_year) & (raw_ash_df['Season'] == selected_season)].copy()
+        er_master = raw_er_df[(raw_er_df['Year'] == selected_year) & (raw_er_df['Season'] == selected_season)].copy()
+        calf_master = raw_calf_df[(raw_calf_df['Year'] == selected_year) & (raw_calf_df['Season'] == selected_season)].copy()
+        hip_master = raw_hip_df[(raw_hip_df['Year'] == selected_year) & (raw_hip_df['Season'] == selected_season)].copy()
+        shoulder_master = raw_shoulder_df[(raw_shoulder_df['Year'] == selected_year) & (raw_shoulder_df['Season'] == selected_season)].copy()
+        phase_master = raw_phase_df[(raw_phase_df['Year'] == selected_year) & (raw_phase_df['Season'] == selected_season)].copy()
 
         if not show_archived and ARCHIVED_ATHLETES:
             df_master = df_master[~df_master['Name'].isin(ARCHIVED_ATHLETES)].copy()
