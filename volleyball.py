@@ -361,11 +361,11 @@ def load_all_data():
         m = date_val.month
         d = date_val.day
     
-        # Isolate historical data (2025 and earlier)
-        if y < 2026:
+        # Isolate historical data (2025 baselines stay 'Historical 2025', 2026 becomes 'Historical 2026')
+        if y < 2027:
             return f"Historical {y}"
         
-        # 2026 Active Season Boundaries
+        # 2027 Active Season Boundaries
         if (m == 8 and d >= 24) or (m > 8 and m <= 12):
             return 'In-Season'
         elif (m == 7 and d >= 28) or (m == 8 and d < 24):
@@ -1230,7 +1230,7 @@ if check_password():
 
         # --- GLOBAL SIDEBAR ---
         st.sidebar.markdown("### Active Season")
-        view_seasons = ["In-Season", "Pre-Season", "Spring", "Summer"]
+        view_seasons = ["In-Season", "Pre-Season", "Spring", "Summer", "Historical 2026"]
         if "global_season_toggle" not in st.session_state:
             st.session_state.global_season_toggle = "In-Season"
     
